@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CarnageCord - Supabase Debugger</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+            color: #5865f2;
+        }
+
+        .section {
+            background: #16213e;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #2a3f5f;
+        }
+
+        .section h2 {
+            margin-bottom: 15px;
+            color: #00b0f4;
+            font-size: 20px;
+        }
+
+        .status {
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-weight: 600;
+        }
+
+        .status.success {
+            background: #3ba55d;
+            color: white;
+        }
+
+        .status.error {
+            background: #ed4245;
+            color: white;
+        }
+
+        .status.info {
+            background: #5865f2;
+            color: white;
+        }
+
+        .status.warning {
+            background: #faa61a;
+            color: white;
+        }
+
+        .test-btn {
+            background: #5865f2;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        .test-btn:hover {
+            background: #4752c4;
+        }
+
+        .test-btn:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+
+        .code-block {
+            background: #0d1117;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            margin: 10px 0;
+            border: 1px solid #30363d;
+        }
+
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #0d1117;
+            border-radius: 6px;
+            border-left: 3px solid #5865f2;
+        }
+
+        .input-group {
+            margin: 15px 0;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #a0a0a0;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 10px;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            color: #eee;
+            font-size: 14px;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #5865f2;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #2a3f5f;
+        }
+
+        th {
+            background: #0d1117;
+            color: #00b0f4;
+            font-weight: 600;
+        }
+
+        .highlight {
+            color: #faa61a;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 CarnageCord Supabase Debugger</h1>
+
+        <!-- Connection Test -->
+        <div class="section">
+            <h2>1. Connection Test</h2>
+            <div class="input-group">
+                <label>Supabase URL</label>
+                <input type="text" id="supabaseUrl" value="https://hbngtimablozyrwzgwqk.supabase.co">
+            </div>
+            <div class="input-group">
+                <label>Supabase Anon Key</label>
+                <input type="text" id="supabaseKey" value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhibmd0aW1hYmxvenlyd3pnd3FrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI3MTgxNjYsImV4cCI6MjA3ODI5NDE2Nn0.O98Ysc72RK841tirhWlzcjY3l-ONz1jN3WJNUW15ue8">
+            </div>
+            <button class="test-btn" onclick="testConnection()">Test Connection</button>
+            <div id="connectionResult"></div>
+        </div>
+
+        <!-- Table Structure Check -->
+        <div class="section">
+            <h2>2. Database Tables Check</h2>
+            <button class="test-btn" onclick="checkTables()">Check All Tables</button>
+            <div id="tablesResult"></div>
+        </div>
+
+        <!-- RLS Policies Check -->
+        <div class="section">
+            <h2>3. Row Level Security (RLS) Check</h2>
+            <p style="margin-bottom: 15px; color: #a0a0a0;">
+                <strong>⚠️ Common Issue:</strong> RLS might be enabled without proper policies, blocking all queries.
+            </p>
+            <button class="test-btn" onclick="checkRLS()">Check RLS Status</button>
+            <div id="rlsResult"></div>
+        </div>
+
+        <!-- Test Data Operations -->
+        <div class="section">
+            <h2>4. Test Data Operations</h2>
+            <button class="test-btn" onclick="testRead('users')">Test Read Users</button>
+            <button class="test-btn" onclick="testRead('conversations')">Test Read Conversations</button>
+            <button class="test-btn" onclick="testRead('groups')">Test Read Groups</button>
+            <button class="test-btn" onclick="testRead('friend_requests')">Test Read Friend Requests</button>
+            <div id="dataResult"></div>
+        </div>
+
+        <!-- Fix Suggestions -->
+        <div class="section">
+            <h2>5. Quick Fixes</h2>
+            <div id="fixSuggestions">
+                <p style="color: #a0a0a0;">Run the tests above to get personalized fix suggestions...</p>
+            </div>
+        </div>
+
+        <!-- SQL Scripts -->
+        <div class="section">
+            <h2>6. Required SQL Scripts</h2>
+            <p style="margin-bottom: 15px; color: #a0a0a0;">
+                Run these in your Supabase SQL Editor if tables don't exist or have issues:
+            </p>
+            
+            <h3 style="color: #00b0f4; margin-top: 20px;">Create Tables:</h3>
+            <div class="code-block">-- Users Table
+CREATE TABLE IF NOT EXISTS users (
+    username TEXT PRIMARY KEY,
+    password TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    friends TEXT[] DEFAULT '{}',
+    is_admin BOOLEAN DEFAULT false,
+    profile_image TEXT,
+    notifications_enabled BOOLEAN DEFAULT true,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Conversations Table
+CREATE TABLE IF NOT EXISTS conversations (
+    id TEXT PRIMARY KEY,
+    participants TEXT[] NOT NULL,
+    messages JSONB DEFAULT '[]',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Groups Table
+CREATE TABLE IF NOT EXISTS groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    creator TEXT NOT NULL,
+    members TEXT[] NOT NULL,
+    messages JSONB DEFAULT '[]',
+    created_at BIGINT NOT NULL
+);
+
+-- Friend Requests Table
+CREATE TABLE IF NOT EXISTS friend_requests (
+    id SERIAL PRIMARY KEY,
+    to_username TEXT NOT NULL,
+    from_username TEXT NOT NULL,
+    timestamp BIGINT NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Admin Actions Table
+CREATE TABLE IF NOT EXISTS admin_actions (
+    username TEXT PRIMARY KEY,
+    action_type TEXT NOT NULL,
+    expires_at BIGINT,
+    timestamp BIGINT NOT NULL
+);
+
+-- Broadcasts Table
+CREATE TABLE IF NOT EXISTS broadcasts (
+    id SERIAL PRIMARY KEY,
+    message TEXT NOT NULL,
+    expires_at BIGINT NOT NULL,
+    timestamp BIGINT NOT NULL,
+    active BOOLEAN DEFAULT true,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Changelog Table
+CREATE TABLE IF NOT EXISTS changelog (
+    id SERIAL PRIMARY KEY,
+    header TEXT NOT NULL,
+    subheader TEXT,
+    body TEXT NOT NULL,
+    posted_by TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+);</div>
+
+            <h3 style="color: #00b0f4; margin-top: 20px;">Disable RLS (for development):</h3>
+            <div class="code-block">-- OPTION 1: Disable RLS (easiest for development)
+ALTER TABLE users DISABLE ROW LEVEL SECURITY;
+ALTER TABLE conversations DISABLE ROW LEVEL SECURITY;
+ALTER TABLE groups DISABLE ROW LEVEL SECURITY;
+ALTER TABLE friend_requests DISABLE ROW LEVEL SECURITY;
+ALTER TABLE admin_actions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE broadcasts DISABLE ROW LEVEL SECURITY;
+ALTER TABLE changelog DISABLE ROW LEVEL SECURITY;</div>
+
+            <h3 style="color: #00b0f4; margin-top: 20px;">OR Enable RLS with Permissive Policies (for production):</h3>
+            <div class="code-block">-- OPTION 2: Enable RLS with full access policies
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE conversations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE friend_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admin_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE broadcasts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE changelog ENABLE ROW LEVEL SECURITY;
+
+-- Create policies that allow all operations
+CREATE POLICY "Allow all on users" ON users FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all on conversations" ON conversations FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all on groups" ON groups FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all on friend_requests" ON friend_requests FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all on admin_actions" ON admin_actions FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all on broadcasts" ON broadcasts FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all on changelog" ON changelog FOR ALL USING (true) WITH CHECK (true);</div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        let supabase = null;
+
+        function initSupabase() {
+            const url = document.getElementById('supabaseUrl').value.trim();
+            const key = document.getElementById('supabaseKey').value.trim();
+            
+            if (!url || !key) {
+                return null;
+            }
+            
+            try {
+                supabase = window.supabase.createClient(url, key);
+                return supabase;
+            } catch (error) {
+                return null;
+            }
+        }
+
+        async function testConnection() {
+            const result = document.getElementById('connectionResult');
+            result.innerHTML = '<div class="loading"></div> Testing connection...';
+            
+            const sb = initSupabase();
+            if (!sb) {
+                result.innerHTML = '<div class="status error">❌ Invalid URL or Key</div>';
+                return;
+            }
+
+            try {
+                // Try a simple query
+                const { data, error } = await sb.from('users').select('count', { count: 'exact', head: true });
+                
+                if (error) {
+                    result.innerHTML = `
+                        <div class="status error">❌ Connection Failed</div>
+                        <div class="result">
+                            <strong>Error:</strong> ${error.message}<br>
+                            <strong>Code:</strong> ${error.code || 'N/A'}<br>
+                            <strong>Details:</strong> ${error.details || 'N/A'}
+                        </div>
+                    `;
+                } else {
+                    result.innerHTML = `
+                        <div class="status success">✅ Connection Successful!</div>
+                        <div class="result">
+                            Supabase client initialized correctly. Database is reachable.
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                result.innerHTML = `
+                    <div class="status error">❌ Connection Error</div>
+                    <div class="result">${error.message}</div>
+                `;
+            }
+        }
+
+        async function checkTables() {
+            const result = document.getElementById('tablesResult');
+            result.innerHTML = '<div class="loading"></div> Checking tables...';
+            
+            const sb = initSupabase();
+            if (!sb) {
+                result.innerHTML = '<div class="status error">❌ Please test connection first</div>';
+                return;
+            }
+
+            const tables = ['users', 'conversations', 'groups', 'friend_requests', 'admin_actions', 'broadcasts', 'changelog'];
+            let html = '<table><tr><th>Table</th><th>Status</th><th>Row Count</th></tr>';
+            
+            for (const table of tables) {
+                try {
+                    const { count, error } = await sb.from(table).select('*', { count: 'exact', head: true });
+                    
+                    if (error) {
+                        html += `<tr><td>${table}</td><td><span class="status error">❌ ${error.message}</span></td><td>-</td></tr>`;
+                    } else {
+                        html += `<tr><td>${table}</td><td><span class="status success">✅ Exists</span></td><td>${count || 0}</td></tr>`;
+                    }
+                } catch (error) {
+                    html += `<tr><td>${table}</td><td><span class="status error">❌ Error</span></td><td>-</td></tr>`;
+                }
+            }
+            
+            html += '</table>';
+            result.innerHTML = html;
+        }
+
+        async function checkRLS() {
+            const result = document.getElementById('rlsResult');
+            result.innerHTML = '<div class="loading"></div> Checking RLS policies...';
+            
+            const sb = initSupabase();
+            if (!sb) {
+                result.innerHTML = '<div class="status error">❌ Please test connection first</div>';
+                return;
+            }
+
+            try {
+                // Try to read from users table
+                const { data, error } = await sb.from('users').select('*').limit(1);
+                
+                if (error) {
+                    if (error.code === 'PGRST301' || error.message.includes('RLS') || error.message.includes('policy')) {
+                        result.innerHTML = `
+                            <div class="status error">❌ RLS is blocking queries!</div>
+                            <div class="result">
+                                <strong>Problem:</strong> Row Level Security is enabled but no policies allow access.<br><br>
+                                <strong>Solution:</strong> Run one of the SQL scripts in Section 6 below to either:<br>
+                                1. Disable RLS (easier for development)<br>
+                                2. Enable RLS with permissive policies (better for production)
+                            </div>
+                        `;
+                    } else {
+                        result.innerHTML = `
+                            <div class="status error">❌ Query Error</div>
+                            <div class="result">
+                                ${error.message}
+                            </div>
+                        `;
+                    }
+                } else {
+                    result.innerHTML = `
+                        <div class="status success">✅ RLS is properly configured</div>
+                        <div class="result">
+                            Queries are working correctly. No RLS issues detected.
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                result.innerHTML = `
+                    <div class="status error">❌ Error checking RLS</div>
+                    <div class="result">${error.message}</div>
+                `;
+            }
+        }
+
+        async function testRead(table) {
+            const result = document.getElementById('dataResult');
+            result.innerHTML = `<div class="loading"></div> Reading from ${table}...`;
+            
+            const sb = initSupabase();
+            if (!sb) {
+                result.innerHTML = '<div class="status error">❌ Please test connection first</div>';
+                return;
+            }
+
+            try {
+                const { data, error, count } = await sb.from(table).select('*', { count: 'exact' }).limit(5);
+                
+                if (error) {
+                    result.innerHTML = `
+                        <div class="status error">❌ Failed to read from ${table}</div>
+                        <div class="result">
+                            <strong>Error:</strong> ${error.message}<br>
+                            <strong>Code:</strong> ${error.code || 'N/A'}<br>
+                            ${error.message.includes('RLS') || error.message.includes('policy') ? 
+                                '<br><span class="highlight">⚠️ This looks like an RLS issue. Check Section 3.</span>' : ''}
+                        </div>
+                    `;
+                    updateFixSuggestions(error);
+                } else {
+                    result.innerHTML = `
+                        <div class="status success">✅ Successfully read from ${table}</div>
+                        <div class="result">
+                            <strong>Total rows:</strong> ${count || 0}<br>
+                            <strong>Sample data:</strong><br>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                result.innerHTML = `
+                    <div class="status error">❌ Exception reading ${table}</div>
+                    <div class="result">${error.message}</div>
+                `;
+            }
+        }
+
+        function updateFixSuggestions(error) {
+            const fixes = document.getElementById('fixSuggestions');
+            let html = '<h3 style="color: #faa61a;">🔧 Recommended Fixes:</h3>';
+            
+            if (error.message.includes('RLS') || error.message.includes('policy') || error.code === 'PGRST301') {
+                html += `
+                    <div class="status warning">
+                        <strong>Issue: Row Level Security (RLS) is blocking queries</strong>
+                    </div>
+                    <div class="result">
+                        <strong>Quick Fix:</strong><br>
+                        1. Go to your Supabase Dashboard<br>
+                        2. Navigate to SQL Editor<br>
+                        3. Copy and run the "Disable RLS" script from Section 6<br>
+                        4. Test again<br><br>
+                        
+                        <strong>Why this happens:</strong> Supabase enables RLS by default for security, 
+                        but you need to either disable it or create policies that allow access.
+                    </div>
+                `;
+            } else if (error.message.includes('relation') || error.message.includes('does not exist')) {
+                html += `
+                    <div class="status warning">
+                        <strong>Issue: Tables don't exist in database</strong>
+                    </div>
+                    <div class="result">
+                        <strong>Quick Fix:</strong><br>
+                        1. Go to your Supabase Dashboard<br>
+                        2. Navigate to SQL Editor<br>
+                        3. Copy and run the "Create Tables" script from Section 6<br>
+                        4. Then run the "Disable RLS" script<br>
+                        5. Test again
+                    </div>
+                `;
+            } else {
+                html += `
+                    <div class="status info">
+                        <strong>Error Details:</strong>
+                    </div>
+                    <div class="result">
+                        ${error.message}<br><br>
+                        Check that:<br>
+                        - Your Supabase URL is correct<br>
+                        - Your anon key is correct (not the service role key)<br>
+                        - Your tables exist and are properly configured
+                    </div>
+                `;
+            }
+            
+            fixes.innerHTML = html;
+        }
+
+        // Auto-test on load
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                testConnection();
+            }, 500);
+        });
+    </script>
+</body>
+</html>
