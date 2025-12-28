@@ -84,6 +84,12 @@
             transform: translateY(0);
         }
 
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
         .message {
             margin-top: 20px;
             padding: 12px;
@@ -148,6 +154,12 @@
         .hidden {
             display: none;
         }
+
+        .loading {
+            text-align: center;
+            color: #667eea;
+            margin-top: 10px;
+        }
     </style>
 </head>
 <body>
@@ -159,7 +171,7 @@
                 <label for="codeInput">Enter Access Code</label>
                 <input type="text" id="codeInput" placeholder="e.g., AA1A1A11" maxlength="8">
             </div>
-            <button onclick="submitCode()">Submit</button>
+            <button onclick="submitCode()" id="submitBtn">Submit</button>
             <div id="loginMessage"></div>
         </div>
 
@@ -170,7 +182,7 @@
                 <label for="fileInput">Upload File</label>
                 <input type="file" id="fileInput">
             </div>
-            <button onclick="uploadFile()">Generate Code & Upload</button>
+            <button onclick="uploadFile()" id="uploadBtn">Generate Code & Upload</button>
             <div id="adminMessage"></div>
             
             <div class="file-list" id="fileList"></div>
@@ -180,9 +192,50 @@
     </div>
 
     <script>
-        // Store files and codes in memory
-        let files = {};
         let isAdmin = false;
+        const STORAGE_PREFIX = 'fileshare_';
+
+        async function loadFiles() {
+            try {
+                const keys = await window.storage.list(STORAGE_PREFIX, true);
+                const files = {};
+                
+                if (keys && keys.keys) {
+                    for (const key of keys.keys) {
+                        const code = key.replace(STORAGE_PREFIX, '');
+                        const result = await window.storage.get(key, true);
+                        if (result && result.value) {
+                            files[code] = JSON.parse(result.value);
+                        }
+                    }
+                }
+                
+                return files;
+            } catch (e) {
+                console.error('Failed to load files:', e);
+                return {};
+            }
+        }
+
+        async function saveFile(code, fileData) {
+            try {
+                await window.storage.set(STORAGE_PREFIX + code, JSON.stringify(fileData), true);
+                return true;
+            } catch (e) {
+                console.error('Failed to save file:', e);
+                return false;
+            }
+        }
+
+        async function deleteFile(code) {
+            try {
+                await window.storage.delete(STORAGE_PREFIX + code, true);
+                return true;
+            } catch (e) {
+                console.error('Failed to delete file:', e);
+                return false;
+            }
+        }
 
         function generateCode() {
             const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -193,14 +246,18 @@
             return code.toLowerCase();
         }
 
-        function submitCode() {
+        async function submitCode() {
             const code = document.getElementById('codeInput').value.toLowerCase().trim();
             const messageEl = document.getElementById('loginMessage');
+            const submitBtn = document.getElementById('submitBtn');
 
             if (!code) {
                 showMessage(messageEl, 'Please enter a code', 'error');
                 return;
             }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Loading...';
 
             // Check for admin code
             if (code === 'hi2a1b12') {
@@ -208,25 +265,37 @@
                 document.getElementById('loginScreen').classList.add('hidden');
                 document.getElementById('adminPanel').classList.remove('hidden');
                 document.getElementById('adminPanel').style.display = 'block';
-                displayFileList();
+                await displayFileList();
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit';
                 return;
             }
 
             // Check for file codes
-            if (files[code]) {
-                const file = files[code];
-                downloadFile(file.data, file.name);
-                delete files[code]; // Code stops working after use
-                showMessage(messageEl, 'File downloaded successfully!', 'success');
-                document.getElementById('codeInput').value = '';
-            } else {
+            try {
+                const result = await window.storage.get(STORAGE_PREFIX + code, true);
+                
+                if (result && result.value) {
+                    const file = JSON.parse(result.value);
+                    downloadFile(file.data, file.name);
+                    await deleteFile(code);
+                    showMessage(messageEl, 'File downloaded successfully!', 'success');
+                    document.getElementById('codeInput').value = '';
+                } else {
+                    showMessage(messageEl, 'Invalid or expired code', 'error');
+                }
+            } catch (e) {
                 showMessage(messageEl, 'Invalid or expired code', 'error');
             }
+
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Submit';
         }
 
-        function uploadFile() {
+        async function uploadFile() {
             const fileInput = document.getElementById('fileInput');
             const messageEl = document.getElementById('adminMessage');
+            const uploadBtn = document.getElementById('uploadBtn');
 
             if (!fileInput.files || !fileInput.files[0]) {
                 showMessage(messageEl, 'Please select a file', 'error');
@@ -236,16 +305,28 @@
             const file = fileInput.files[0];
             const reader = new FileReader();
 
-            reader.onload = function(e) {
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = 'Uploading...';
+
+            reader.onload = async function(e) {
                 const code = generateCode();
-                files[code] = {
+                const fileData = {
                     name: file.name,
                     data: e.target.result
                 };
 
-                showMessage(messageEl, `File uploaded! Code: ${code.toUpperCase()}`, 'success');
-                fileInput.value = '';
-                displayFileList();
+                const success = await saveFile(code, fileData);
+                
+                if (success) {
+                    showMessage(messageEl, `File uploaded! Code: ${code.toUpperCase()}`, 'success');
+                    fileInput.value = '';
+                    await displayFileList();
+                } else {
+                    showMessage(messageEl, 'Failed to upload file', 'error');
+                }
+
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = 'Generate Code & Upload';
             };
 
             reader.readAsDataURL(file);
@@ -260,8 +341,11 @@
             document.body.removeChild(link);
         }
 
-        function displayFileList() {
+        async function displayFileList() {
             const fileListEl = document.getElementById('fileList');
+            fileListEl.innerHTML = '<div class="loading">Loading files...</div>';
+            
+            const files = await loadFiles();
             const codes = Object.keys(files);
 
             if (codes.length === 0) {
